@@ -37,9 +37,10 @@ type message struct {
 //	<topic>/<camera>         retained JSON State, on every change
 //	<topic>/<camera>/motion  "true" / "false", only when motion starts or ends
 //	<topic>/<camera>/ring    "true", once per ring
+//	<topic>/<camera>/webhook/<event>  "true", once per call of the webhook
 //
-// The motion and ring topics are events and never retained, so a consumer
-// that (re)connects does not react to something that happened earlier.
+// The motion, ring and webhook topics are events and never retained, so a
+// consumer that (re)connects does not react to something that happened earlier.
 type Publisher struct {
 	topic   string
 	publish PublishFunc
@@ -133,6 +134,27 @@ func (p *Publisher) OnCamera(info bridge.CameraInfo) {
 	if known && next.ring > prev.ring {
 		p.enqueue(message{base + "/ring", "true", false})
 	}
+}
+
+// Webhook publishes an event that Protect reported through a webhook of its
+// Alarm Manager, which knows triggers the update stream does not carry (the
+// camera motion of an Access reader, for one). camera is the slug of one of
+// the given cameras, event one topic level; false if either is not valid.
+func (p *Publisher) Webhook(cameras []bridge.CameraInfo, camera, event string) bool {
+	if event == "" || event != Slug(event) {
+		return false
+	}
+	for _, info := range cameras {
+		slug := Slug(info.Name)
+		if slug == "" {
+			slug = Slug(info.ID)
+		}
+		if slug == camera {
+			p.enqueue(message{p.topic + "/" + slug + "/webhook/" + event, "true", false})
+			return true
+		}
+	}
+	return false
 }
 
 func boolString(b bool) string {

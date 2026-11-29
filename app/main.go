@@ -67,6 +67,11 @@ func main() {
 		}, "protect_homekit")
 		publisher = mqttpub.New(cfg.MQTT.Topic, mqtt.PublishAbsolute)
 		listeners = append(listeners, publisher.OnCamera)
+		if webServer != nil {
+			webServer.SetWebhook(func(camera, event string) bool {
+				return publisher.Webhook(b.CameraInfos(), camera, event)
+			})
+		}
 		logger.Info("Publishing camera state to MQTT", "topic", cfg.MQTT.Topic)
 	}
 

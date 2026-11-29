@@ -101,3 +101,20 @@ func TestCameraWithoutNameUsesItsID(t *testing.T) {
 	got := run(bridge.CameraInfo{ID: "6798FA52", Name: "..."})
 	expect(t, got, message{"home/protect/6798fa52", `{"name":"...","online":false,"motion":false}`, true})
 }
+
+func TestWebhookPublishesAnEventForAKnownCamera(t *testing.T) {
+	rec := &recorder{}
+	p := New("home/protect", rec.publish)
+	cams := []bridge.CameraInfo{{ID: "a", Name: "Fam. Arndt"}}
+
+	if !p.Webhook(cams, "fam-arndt", "motion") {
+		t.Error("known camera and event were refused")
+	}
+	for _, c := range [][2]string{{"unknown", "motion"}, {"fam-arndt", ""}, {"fam-arndt", "a/b"}, {"fam-arndt", "Motion"}, {"fam-arndt", "#"}} {
+		if p.Webhook(cams, c[0], c[1]) {
+			t.Errorf("camera %q event %q was accepted", c[0], c[1])
+		}
+	}
+	p.Close()
+	expect(t, rec.msgs, message{"home/protect/fam-arndt/webhook/motion", "true", false})
+}

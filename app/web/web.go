@@ -37,6 +37,9 @@ type WebServer struct {
 	sseClients   map[string]*sseClient
 
 	unhealthySince *time.Time
+
+	webhook  func(camera, event string) bool
+	webhooks webhookLog
 }
 
 func NewWebServer(b *bridge.Bridge, cfg config.WebConfig) *WebServer {
@@ -76,6 +79,13 @@ func (ws *WebServer) setupRoutes() {
 		r.Get("/cameras/{id}/live", ws.live)
 		r.Get("/qr", ws.qr)
 		r.Get("/events", ws.handleSSE)
+		// Protect's Alarm Manager calls this (custom webhook, GET or POST).
+		r.Get("/webhook/{camera}/{event}", ws.handleWebhook)
+		r.Post("/webhook/{camera}/{event}", ws.handleWebhook)
+		// The last calls, kept in memory, with the picture Protect sent along.
+		r.Get("/webhook/recent", ws.webhookRecent)
+		r.Get("/webhook/recent/{id}", ws.webhookBody)
+		r.Get("/webhook/recent/{id}/image", ws.webhookImage)
 	})
 
 	// SPA: serve static files, fall back to index.html for client-side routes.
