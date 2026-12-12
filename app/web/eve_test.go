@@ -15,6 +15,9 @@ func TestEveProxy(t *testing.T) {
 	eve := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		got = append(got, r.Method+" "+r.URL.RequestURI()+" "+string(body))
+		if r.Host != "example.com" {
+			t.Errorf("host %q forwarded, want the host of the request (websocket origin check)", r.Host)
+		}
 		_, _ = io.WriteString(w, `[{"name":"eingang"}]`)
 	}))
 	defer eve.Close()

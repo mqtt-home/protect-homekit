@@ -30,7 +30,8 @@ func eveProxy(target string) (http.Handler, error) {
 			http.NotFound(w, r)
 			return
 		}
-		r.Host = base.Host
+		// The Host header stays as the browser sent it: the video websocket
+		// of go2rtc only accepts requests whose Origin matches the Host.
 		proxy.ServeHTTP(w, r)
 	})), nil
 }
