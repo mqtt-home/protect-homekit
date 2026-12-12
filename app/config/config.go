@@ -46,6 +46,9 @@ type WebConfig struct {
 	// LivenessGraceSeconds is how long /api/livez keeps reporting OK while
 	// the bridge is unhealthy (restart dampening). Defaults to 4 minutes.
 	LivenessGraceSeconds int `json:"liveness_grace_seconds,omitempty"`
+	// EveURL is the base URL of an eve-cam-to-mqtt bridge. When set, its
+	// cams (flood light, night vision, settings, video) are shown as well.
+	EveURL string `json:"eve_url,omitempty"`
 }
 
 // ProtectConfig points at the UniFi OS console running Protect (e.g. a

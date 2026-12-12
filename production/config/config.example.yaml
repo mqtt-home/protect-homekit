@@ -46,6 +46,9 @@ cameras:
 web:
   enabled: true
   port: 8080
+  # Optional: also show the cams of an eve-cam-to-mqtt bridge (flood light,
+  # night vision, camera settings, video). Requests to /eve/... are forwarded.
+  # eve_url: http://192.168.1.2:8093
 
 # Optional: publish camera state to MQTT for automations outside HomeKit.
 # Without a url nothing connects.

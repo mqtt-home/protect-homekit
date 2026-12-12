@@ -57,6 +57,62 @@
   }
   .cam .meta { font-size: 12.5px; color: var(--ink-3); }
 
+  /* ---- cams with controls (Eve): flood light, night vision, settings ---- */
+  .shot .eve-live, .shot eve-video { position: absolute; inset: 0; display: block; }
+  .icon-btn.sm { width: 32px; height: 32px; border-radius: 9px; }
+  .icon-btn.sm svg { width: 16px; height: 16px; }
+  .ctl { display: flex; align-items: center; gap: 10px; min-height: 40px; padding-top: 8px; margin-top: 8px; border-top: 1px solid var(--line); font-size: 13.5px; }
+  .ctl + .ctl { margin-top: 0; }
+  .ctl > svg { width: 16px; height: 16px; flex-shrink: 0; color: var(--ink-3); }
+  .ctl-l { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .ctl-t { font-size: 12px; color: var(--warn); }
+  .ctl-v { width: 3ch; text-align: right; font-size: 12.5px; color: var(--ink-3); }
+
+  .sw {
+    position: relative; flex-shrink: 0; width: 44px; height: 26px; border-radius: 999px; background: var(--sunken);
+    box-shadow: var(--inset-track), inset 0 0 0 1px var(--line-2); transition: background var(--t-base);
+  }
+  .sw::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform var(--t-base) var(--ease);
+  }
+  .sw[aria-checked="true"] { background: var(--accent); box-shadow: none; }
+  .sw[aria-checked="true"]::after { transform: translateX(18px); }
+  .sw:disabled, .rng:disabled { opacity: .4; }
+  .sw:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--focus); }
+
+  .rng { --p: 50%; flex: 1 1 60px; min-width: 60px; max-width: 150px; height: 26px; background: transparent; appearance: none; -webkit-appearance: none; }
+  .rng::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(to right, var(--accent) var(--p), var(--sunken) var(--p)); box-shadow: inset 0 0 0 1px var(--line); }
+  .rng::-moz-range-track { height: 6px; border-radius: 999px; background: linear-gradient(to right, var(--accent) var(--p), var(--sunken) var(--p)); }
+  .rng::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35), 0 0 0 1px var(--line-2); }
+  .rng::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35), 0 0 0 1px var(--line-2); }
+  .rng:focus-visible { outline: none; }
+  .rng:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--focus); }
+
+  dialog.sheet {
+    width: min(92vw, 420px); max-width: none; margin: auto; padding: 18px 20px 20px; border-radius: 18px; color: var(--ink);
+    background: var(--surface); border: 1px solid var(--line-2); box-shadow: var(--elevation-3);
+  }
+  dialog.sheet::backdrop { background: rgba(8, 11, 15, .55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+  .sheet-h { display: flex; align-items: center; gap: 8px; margin: -6px -8px 8px 0; }
+  .sheet-h h3 { flex: 1; min-width: 0; font-size: 16px; font-weight: 620; letter-spacing: -.01em; text-transform: capitalize; }
+  .form { border: 0; padding: 0; margin: 0; min-width: 0; }
+  .form:disabled { opacity: .55; }
+  .form-sec { margin: 16px 0 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .form > div:first-child .form-sec { margin-top: 4px; padding-top: 0; border-top: 0; }
+  .form-row { display: grid; grid-template-columns: 1fr 150px; align-items: center; gap: 12px; margin: 8px 0; font-size: 14px; }
+  .form-row .field { height: 40px; }
+  .form-row .field select { flex: 1; min-width: 0; height: 100%; background: transparent; outline: none; color: var(--ink); font-size: 14px; }
+  .form-row .field select option { background: var(--surface); color: var(--ink); }
+  .form-row .field input { text-align: right; font-size: 14px; appearance: textfield; -moz-appearance: textfield; }
+  .form-row .field input::-webkit-outer-spin-button, .form-row .field input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .form-row .unit { color: var(--ink-3); font-size: 13px; }
+  .form-status { margin: 12px 0 0; font-size: 13px; color: var(--ink-3); }
+  .form-status.error { color: var(--alert); }
+  .form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+  .form-actions .btn { min-height: 40px; }
+  .form-actions .btn:disabled { opacity: .5; }
+
   .pairing { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
   .pairing img { width: 168px; height: 168px; border-radius: 12px; background: #fff; padding: 8px; box-shadow: var(--elevation-1); }
   .setup-code { font-family: var(--font-mono); font-size: 28px; font-weight: 600; letter-spacing: .06em; font-variant-numeric: tabular-nums; }

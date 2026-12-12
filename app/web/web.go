@@ -38,6 +38,9 @@ type WebServer struct {
 
 	unhealthySince *time.Time
 
+	// eve is true when the cams of an eve-cam-to-mqtt bridge are shown as well.
+	eve bool
+
 	webhook  func(camera, event string) bool
 	webhooks webhookLog
 }
@@ -88,6 +91,15 @@ func (ws *WebServer) setupRoutes() {
 		r.Get("/webhook/recent/{id}/image", ws.webhookImage)
 	})
 
+	if ws.cfg.EveURL != "" {
+		if proxy, err := eveProxy(ws.cfg.EveURL); err != nil {
+			logger.Error("Invalid web.eve_url, Eve cams are not shown", "error", err)
+		} else {
+			ws.router.Handle("/eve/*", proxy)
+			ws.eve = true
+		}
+	}
+
 	// SPA: serve static files, fall back to index.html for client-side routes.
 	distDir := "./web/dist/"
 	fileServer := http.FileServer(http.Dir(distDir))
@@ -134,6 +146,7 @@ func (ws *WebServer) info(w http.ResponseWriter, _ *http.Request) {
 		"nvr_version": nvrVersion,
 		"cameras":     len(ws.b.CameraInfos()),
 		"healthy":     ws.b.Healthy(),
+		"eve":         ws.eve,
 	})
 }
 

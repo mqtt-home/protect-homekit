@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Activity, Camera as CameraIcon, History, CircleCheck, Play, QrCode, Square, Video, X } from 'lucide-react'
 import { liveSupported, startLive, type LiveSession } from './live'
 import { LangSwitch, useI18n } from '@/lib/i18n'
+import { EveCameraCard, useEveCameras, type EveCamera } from './eve'
 
 const API = './api'
 
@@ -37,6 +38,7 @@ interface Info {
   nvr_version: string
   cameras: number
   healthy: boolean
+  eve?: boolean
 }
 
 // Read the backend defensively: one null where a list is expected blanks the page.
@@ -194,17 +196,18 @@ function CameraCard({ camera }: { camera: Camera }) {
   )
 }
 
-function Stats({ cameras, info }: { cameras: Camera[]; info: Info | null }) {
+function Stats({ cameras, eve, info }: { cameras: Camera[]; eve: EveCamera[]; info: Info | null }) {
   const { t, num, ago } = useI18n()
-  const online = cameras.filter((c) => c.online).length
-  const moving = cameras.filter((c) => c.motion).length
+  const total = cameras.length + eve.length
+  const online = cameras.filter((c) => c.online).length + eve.filter((c) => c.connected).length
+  const moving = cameras.filter((c) => c.motion).length + eve.filter((c) => c.motion).length
   const last = cameras.reduce((m, c) => Math.max(m, c.last_motion || 0), 0)
   return (
     <div className="stats">
-      <div className={`stat${online < cameras.length ? ' warn' : ''}`}>
+      <div className={`stat${online < total ? ' warn' : ''}`}>
         <div className="k"><CameraIcon />{t('stat.cameras')}</div>
         <div className="v">{num(online)}</div>
-        <div className="s num">{t('stat.online', { ok: num(online), n: num(cameras.length) })}</div>
+        <div className="s num">{t('stat.online', { ok: num(online), n: num(total) })}</div>
       </div>
       <div className={`stat${moving > 0 ? ' alert' : ''}`}>
         <div className="k"><Activity />{t('stat.motion')}</div>
@@ -243,6 +246,7 @@ export default function App() {
   const { t } = useI18n()
   const { cameras, connected, reconnect } = useCameras()
   const [info, setInfo] = useState<Info | null>(null)
+  const { cameras: eveCameras, update: updateEve } = useEveCameras(info?.eve === true)
   const [showPairing, setShowPairing] = useState(false)
 
   useEffect(() => {
@@ -306,18 +310,21 @@ export default function App() {
       >
         {showPairing && info && <Pairing info={info} />}
 
-        <Stats cameras={cameras} info={info} />
+        <Stats cameras={cameras} eve={eveCameras} info={info} />
 
         <section>
           <div className="sec-title">
             <h2>{t('cameras')}</h2>
           </div>
-          {cameras.length === 0 ? (
+          {cameras.length + eveCameras.length === 0 ? (
             <div className="card card-b text-sm text-muted-foreground" style={{ paddingTop: 14 }}>{t('cameras.waiting')}</div>
           ) : (
             <div className="cams">
               {cameras.map((camera) => (
                 <CameraCard key={camera.id} camera={camera} />
+              ))}
+              {eveCameras.map((camera) => (
+                <EveCameraCard key={`eve-${camera.name}`} camera={camera} onUpdate={updateEve} />
               ))}
             </div>
           )}

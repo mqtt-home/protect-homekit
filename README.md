@@ -73,6 +73,21 @@ homekit:
 
 `${NAME}` placeholders are replaced with environment variables.
 
+### Eve cams
+
+With `web.eve_url` pointing at an
+[eve-cam-to-mqtt](https://github.com/mqtt-home/eve-cam-to-mqtt) bridge, the web
+UI also shows its cams: still image and live video, flood light with
+brightness and off timer, night vision, the cam's own settings and the
+external sensor. Requests to `/eve/...` are forwarded to that bridge; the Eve
+cams stay with their own bridge for HomeKit and MQTT.
+
+```yaml
+web:
+  enabled: true
+  eve_url: http://192.168.1.2:8093
+```
+
 ### MQTT
 
 With an `mqtt.url` the bridge also publishes what it learns from Protect:
