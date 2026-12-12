@@ -1,17 +1,23 @@
 package main
 
 import (
+	"fmt"
+	"io"
 	"net/http"
 	_ "net/http/pprof"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
+	"time"
 
 	"github.com/mqtt-home/protect-homekit/bridge"
 	"github.com/mqtt-home/protect-homekit/config"
 	"github.com/mqtt-home/protect-homekit/mqttpub"
+	"github.com/mqtt-home/protect-homekit/timeline"
 	"github.com/mqtt-home/protect-homekit/version"
 	"github.com/mqtt-home/protect-homekit/web"
 	"github.com/philipparndt/go-logger"
@@ -75,6 +81,18 @@ func main() {
 		logger.Info("Publishing camera state to MQTT", "topic", cfg.MQTT.Topic)
 	}
 
+	if cfg.Timeline.Enabled() {
+		if webServer == nil || !cfg.MQTT.Enabled() {
+			logger.Warn("Timeline needs web.enabled and mqtt.url, it stays off")
+		} else if store, err := newTimeline(cfg, b); err != nil {
+			logger.Error("Failed to set up the timeline", "error", err)
+		} else {
+			webServer.SetTimeline(store, cfg.Timeline.Title)
+			mqtt.Subscribe(cfg.Timeline.Topic, store.OnMessage)
+			logger.Info("Timeline enabled", "topic", cfg.Timeline.Topic, "cameras", cfg.Timeline.Cameras)
+		}
+	}
+
 	b.SetUpdateListener(func(info bridge.CameraInfo) {
 		for _, l := range listeners {
 			l(info)
@@ -131,4 +149,53 @@ func initPprof(cfg config.PprofConfig) {
 			logger.Error("pprof server stopped", "error", err)
 		}
 	}()
+}
+
+// newTimeline wires the cameras of the timeline: Protect cameras by their
+// name, cams of the eve-cam-to-mqtt bridge as "eve:<name>".
+func newTimeline(cfg config.Config, b *bridge.Bridge) (*timeline.Store, error) {
+	client := &http.Client{Timeout: 15 * time.Second}
+	var sources []timeline.Source
+	for _, name := range cfg.Timeline.Cameras {
+		if eve, ok := strings.CutPrefix(name, "eve:"); ok {
+			if cfg.Web.EveURL == "" {
+				return nil, fmt.Errorf("timeline camera %q needs web.eve_url", name)
+			}
+			snapshotURL := strings.TrimRight(cfg.Web.EveURL, "/") + "/api/cameras/" + url.PathEscape(eve) + "/snapshot.jpg"
+			sources = append(sources, timeline.Source{Name: strings.ToUpper(eve[:1]) + eve[1:], Fetch: func() ([]byte, error) {
+				res, err := client.Get(snapshotURL)
+				if err != nil {
+					return nil, err
+				}
+				defer res.Body.Close()
+				if res.StatusCode != http.StatusOK {
+					return nil, fmt.Errorf("eve bridge: %s", res.Status)
+				}
+				return io.ReadAll(io.LimitReader(res.Body, 8<<20))
+			}})
+			continue
+		}
+		sources = append(sources, timeline.Source{Name: name, Fetch: func() ([]byte, error) {
+			for _, info := range b.CameraInfos() {
+				if info.Name == name {
+					return b.CameraSnapshot(info.ID, 1280, 0)
+				}
+			}
+			return nil, fmt.Errorf("no Protect camera named %q", name)
+		}})
+	}
+
+	hours := cfg.Timeline.Hours
+	if hours <= 0 {
+		hours = 24
+	}
+	gap := cfg.Timeline.MinGapSeconds
+	if gap <= 0 {
+		gap = 20
+	}
+	dir := cfg.Timeline.Dir
+	if dir == "" {
+		dir = filepath.Join(filepath.Dir(cfg.HomeKit.StorageDir), "timeline")
+	}
+	return timeline.New(dir, time.Duration(hours)*time.Hour, time.Duration(gap)*time.Second, sources)
 }

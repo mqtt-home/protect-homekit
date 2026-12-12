@@ -119,7 +119,7 @@ function Switch({ checked, disabled, label, onChange }: { checked: boolean; disa
   )
 }
 
-function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
   const { t } = useI18n()
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -127,7 +127,7 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
     if (dialog && !dialog.open) dialog.showModal()
   }, [])
   return (
-    <dialog ref={ref} className="sheet" onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose() }}>
+    <dialog ref={ref} className={`sheet${wide ? ' wide' : ''}`} onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose() }}>
       <div className="sheet-h">
         <h3>{title}</h3>
         <button type="button" className="icon-btn" aria-label={t('eve.close')} onClick={onClose}><X className="h-4 w-4" /></button>

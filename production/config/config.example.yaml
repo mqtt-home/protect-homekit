@@ -73,3 +73,14 @@ ffmpeg:
 
 pprof:
   enabled: false
+
+# Optional: a picture of some cameras for every message on an MQTT topic
+# (for example motion at an external sensor), kept for 24 hours and shown in
+# the web UI. Needs mqtt.url and web.enabled.
+# timeline:
+#   title: Entrance
+#   topic: hue/motion/outdoor            # JSON with "presence": true, or "true"/"ON"
+#   cameras: ["Front door", "eve:entrance"]   # Protect name, or eve:<name> (web.eve_url)
+#   hours: 24
+#   min_gap_seconds: 20
+#   dir: /data/timeline

@@ -16,6 +16,7 @@ import (
 	"github.com/go-chi/cors"
 	"github.com/mqtt-home/protect-homekit/bridge"
 	"github.com/mqtt-home/protect-homekit/config"
+	"github.com/mqtt-home/protect-homekit/timeline"
 	"github.com/philipparndt/go-logger"
 	loggerchi "github.com/philipparndt/go-logger/chi"
 	qrcode "github.com/skip2/go-qrcode"
@@ -37,6 +38,9 @@ type WebServer struct {
 	sseClients   map[string]*sseClient
 
 	unhealthySince *time.Time
+
+	timeline      *timeline.Store
+	timelineTitle string
 
 	// eve is true when the cams of an eve-cam-to-mqtt bridge are shown as well.
 	eve bool
@@ -82,6 +86,8 @@ func (ws *WebServer) setupRoutes() {
 		r.Get("/cameras/{id}/live", ws.live)
 		r.Get("/qr", ws.qr)
 		r.Get("/events", ws.handleSSE)
+		r.Get("/timeline", ws.timelineEntries)
+		r.Get("/timeline/{file}", ws.timelineImage)
 		// Protect's Alarm Manager calls this (custom webhook, GET or POST).
 		r.Get("/webhook/{camera}/{event}", ws.handleWebhook)
 		r.Post("/webhook/{camera}/{event}", ws.handleWebhook)
@@ -147,6 +153,7 @@ func (ws *WebServer) info(w http.ResponseWriter, _ *http.Request) {
 		"cameras":     len(ws.b.CameraInfos()),
 		"healthy":     ws.b.Healthy(),
 		"eve":         ws.eve,
+		"timeline":    ws.timeline != nil,
 	})
 }
 
@@ -299,4 +306,33 @@ func (ws *WebServer) Start(port int) error {
 func writeJSON(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+// SetTimeline shows the pictures of the store in the web UI.
+func (ws *WebServer) SetTimeline(store *timeline.Store, title string) {
+	ws.timeline = store
+	ws.timelineTitle = title
+	store.OnChange = func() { ws.broadcast(`{"type":"timeline"}`) }
+}
+
+func (ws *WebServer) timelineEntries(w http.ResponseWriter, _ *http.Request) {
+	entries := []timeline.Entry{}
+	if ws.timeline != nil {
+		entries = ws.timeline.Entries()
+	}
+	writeJSON(w, map[string]any{"title": ws.timelineTitle, "entries": entries})
+}
+
+func (ws *WebServer) timelineImage(w http.ResponseWriter, r *http.Request) {
+	path := ""
+	if ws.timeline != nil {
+		path = ws.timeline.Path(chi.URLParam(r, "file"))
+	}
+	if path == "" {
+		http.NotFound(w, r)
+		return
+	}
+	// a picture never changes, its name carries the time
+	w.Header().Set("Cache-Control", "private, max-age=86400, immutable")
+	http.ServeFile(w, r, path)
 }

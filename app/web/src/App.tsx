@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Activity, Camera as CameraIcon, History, CircleCheck, Play, QrCode, Square, Video, X } from 'lucide-react'
 import { liveSupported, startLive, type LiveSession } from './live'
 import { LangSwitch, useI18n } from '@/lib/i18n'
+import { Timeline } from './timeline'
 import { EveCameraCard, useEveCameras, type EveCamera } from './eve'
 
 const API = './api'
@@ -39,6 +40,7 @@ interface Info {
   cameras: number
   healthy: boolean
   eve?: boolean
+  timeline?: boolean
 }
 
 // Read the backend defensively: one null where a list is expected blanks the page.
@@ -49,6 +51,7 @@ const tint = (c: string) => ({ ['--c' as string]: c }) as React.CSSProperties
 function useCameras() {
   const [cameras, setCameras] = useState<Record<string, Camera>>({})
   const [connected, setConnected] = useState(false)
+  const [timelineTick, setTimelineTick] = useState(0)
   const sourceRef = useRef<EventSource | null>(null)
   const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -64,6 +67,8 @@ function useCameras() {
         const data = JSON.parse(event.data)
         if (data && data.type === 'camera' && typeof data.id === 'string') {
           setCameras((prev) => ({ ...prev, [data.id]: data as Camera }))
+        } else if (data && data.type === 'timeline') {
+          setTimelineTick((n) => n + 1)
         }
       } catch {
         // ignore malformed events
@@ -87,6 +92,7 @@ function useCameras() {
   return {
     cameras: Object.values(cameras).sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '')),
     connected,
+    timelineTick,
     reconnect: connect,
   }
 }
@@ -244,7 +250,7 @@ function Pairing({ info }: { info: Info }) {
 
 export default function App() {
   const { t } = useI18n()
-  const { cameras, connected, reconnect } = useCameras()
+  const { cameras, connected, timelineTick, reconnect } = useCameras()
   const [info, setInfo] = useState<Info | null>(null)
   const { cameras: eveCameras, update: updateEve } = useEveCameras(info?.eve === true)
   const [showPairing, setShowPairing] = useState(false)
@@ -329,6 +335,8 @@ export default function App() {
             </div>
           )}
         </section>
+
+        {info?.timeline && <Timeline refresh={timelineTick} />}
       </main>
     </div>
   )

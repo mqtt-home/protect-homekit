@@ -88,6 +88,22 @@ web:
   eve_url: http://192.168.1.2:8093
 ```
 
+### Timeline
+
+For every message on an MQTT topic (for example motion at an external
+sensor) the bridge keeps a picture of the given cameras and shows the last
+24 hours in the web UI. Needs `mqtt.url` and `web.enabled`.
+
+```yaml
+timeline:
+  title: Entrance
+  topic: hue/motion/outdoor      # JSON with "presence": true, or "true"/"ON"
+  cameras: ["Front door", "eve:entrance"]   # Protect name, or eve:<name>
+  hours: 24
+  min_gap_seconds: 20
+  dir: /data/timeline
+```
+
 ### MQTT
 
 With an `mqtt.url` the bridge also publishes what it learns from Protect:

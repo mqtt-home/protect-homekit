@@ -13,14 +13,15 @@ import (
 )
 
 type Config struct {
-	Protect  ProtectConfig `json:"protect"`
-	HomeKit  HomeKitConfig `json:"homekit"`
-	Cameras  CamerasConfig `json:"cameras"`
-	FFmpeg   FFmpegConfig  `json:"ffmpeg"`
-	Web      WebConfig     `json:"web"`
-	MQTT     MQTTConfig    `json:"mqtt"`
-	Pprof    PprofConfig   `json:"pprof"`
-	LogLevel string        `json:"loglevel,omitempty"`
+	Protect  ProtectConfig  `json:"protect"`
+	HomeKit  HomeKitConfig  `json:"homekit"`
+	Cameras  CamerasConfig  `json:"cameras"`
+	FFmpeg   FFmpegConfig   `json:"ffmpeg"`
+	Web      WebConfig      `json:"web"`
+	Timeline TimelineConfig `json:"timeline"`
+	MQTT     MQTTConfig     `json:"mqtt"`
+	Pprof    PprofConfig    `json:"pprof"`
+	LogLevel string         `json:"loglevel,omitempty"`
 }
 
 // MQTTConfig publishes camera state, motion and ring events to an MQTT
@@ -34,6 +35,28 @@ type MQTTConfig struct {
 	Topic string `json:"topic,omitempty"`
 	QoS   byte   `json:"qos,omitempty"`
 }
+
+// TimelineConfig keeps a picture of some cameras for every message on an
+// MQTT topic (for example motion at an external sensor) and shows them in
+// the web UI. Needs mqtt.url and web.enabled.
+type TimelineConfig struct {
+	// Title shown in the web UI, e.g. "Entrance".
+	Title string `json:"title,omitempty"`
+	// Topic of the trigger: JSON with "presence": true or "motion": true
+	// (Hue motion sensor), or a plain "true"/"ON".
+	Topic string `json:"topic,omitempty"`
+	// Cameras by name: Protect cameras as shown in Protect, cams of the
+	// eve-cam-to-mqtt bridge (web.eve_url) as "eve:<name>".
+	Cameras []string `json:"cameras,omitempty"`
+	// Hours to keep, defaults to 24.
+	Hours int `json:"hours,omitempty"`
+	// MinGapSeconds between two entries, defaults to 20.
+	MinGapSeconds int `json:"min_gap_seconds,omitempty"`
+	// Dir for the pictures, defaults to "<homekit.storage_dir>/../timeline".
+	Dir string `json:"dir,omitempty"`
+}
+
+func (c TimelineConfig) Enabled() bool { return c.Topic != "" && len(c.Cameras) > 0 }
 
 func (c MQTTConfig) Enabled() bool { return c.URL != "" }
 
