@@ -1,7 +1,11 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"fmt"
+	"image"
+	_ "image/jpeg"
 	"io"
 	"net/http"
 	_ "net/http/pprof"
@@ -178,7 +182,7 @@ func newTimeline(cfg config.Config, b *bridge.Bridge) (*timeline.Store, error) {
 		sources = append(sources, timeline.Source{Name: name, Fetch: func() ([]byte, error) {
 			for _, info := range b.CameraInfos() {
 				if info.Name == name {
-					return b.CameraSnapshot(info.ID, 1280, 0)
+					return protectPicture(b, info.ID)
 				}
 			}
 			return nil, fmt.Errorf("no Protect camera named %q", name)
@@ -198,4 +202,30 @@ func newTimeline(cfg config.Config, b *bridge.Bridge) (*timeline.Store, error) {
 		dir = filepath.Join(filepath.Dir(cfg.HomeKit.StorageDir), "timeline")
 	}
 	return timeline.New(dir, time.Duration(hours)*time.Hour, time.Duration(gap)*time.Second, sources)
+}
+
+// minPictureWidth is what a timeline picture should at least have.
+const minPictureWidth = 640
+
+// protectPicture takes the NVR snapshot; when that is too small (UniFi Access
+// intercoms only deliver 270x360) it grabs a frame from the video stream.
+func protectPicture(b *bridge.Bridge, id string) ([]byte, error) {
+	snapshot, err := b.CameraSnapshot(id, 1280, 0)
+	if err == nil {
+		if cfg, _, decodeErr := image.DecodeConfig(bytes.NewReader(snapshot)); decodeErr == nil && cfg.Width >= minPictureWidth {
+			return snapshot, nil
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	frame, frameErr := b.StreamFrame(ctx, id)
+	if frameErr == nil {
+		return frame, nil
+	}
+	if err == nil {
+		logger.Debug("Timeline: no stream frame, keeping the small snapshot", "error", frameErr)
+		return snapshot, nil
+	}
+	return nil, err
 }
