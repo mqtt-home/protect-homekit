@@ -90,19 +90,35 @@ web:
 
 ### Timeline
 
-For every message on an MQTT topic (for example motion at an external
-sensor) the bridge keeps a picture of the given cameras and shows the last
-24 hours in the web UI. Needs `mqtt.url` and `web.enabled`.
+For every trigger on an MQTT topic (for example motion at an external
+sensor, or the door contact) the bridge keeps pictures of the given cameras
+and shows the last 24 hours in the web UI, with what triggered them. Needs
+`mqtt.url` and `web.enabled`.
+
+A person is often only in the picture a few seconds after the trigger, so
+every trigger takes a series (`shots_seconds`). In the big view the arrow
+keys, the buttons or a swipe lead to the previous and the next picture.
 
 ```yaml
 timeline:
   title: Entrance
-  topic: hue/motion/outdoor      # JSON with "presence": true, or "true"/"ON"
+  triggers:
+    - topic: hue/motion/outdoor       # "presence", "motion" or "occupancy": true
+      kind: motion
+    - topic: zigbee2mqtt/front_door   # "contact": false or "open": true
+      kind: door                      # motion (default), door or ring
   cameras: ["Front door", "eve:entrance"]   # Protect name, or eve:<name>
+  shots_seconds: [0, 3, 7]            # pictures per trigger, seconds after it
   hours: 24
   min_gap_seconds: 20
   dir: /data/timeline
 ```
+
+JSON payloads are a state and trigger when it becomes active; a plain
+`true`/`ON`/`open` triggers every time (for example `<topic>/<camera>/ring`
+with the kind `ring`). A trigger of another kind within `min_gap_seconds`
+joins the entry of the first and adds its own pictures. `topic: <topic>` is
+the short form of a single `motion` trigger.
 
 ### MQTT
 

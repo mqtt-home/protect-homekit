@@ -92,8 +92,11 @@ func main() {
 			logger.Error("Failed to set up the timeline", "error", err)
 		} else {
 			webServer.SetTimeline(store, cfg.Timeline.Title)
-			mqtt.Subscribe(cfg.Timeline.Topic, store.OnMessage)
-			logger.Info("Timeline enabled", "topic", cfg.Timeline.Topic, "cameras", cfg.Timeline.Cameras)
+			for _, trigger := range cfg.Timeline.AllTriggers() {
+				mqtt.Subscribe(trigger.Topic, store.Handler(trigger.Kind))
+				logger.Info("Timeline trigger", "topic", trigger.Topic, "kind", trigger.Kind)
+			}
+			logger.Info("Timeline enabled", "cameras", cfg.Timeline.Cameras)
 		}
 	}
 
@@ -201,7 +204,15 @@ func newTimeline(cfg config.Config, b *bridge.Bridge) (*timeline.Store, error) {
 	if dir == "" {
 		dir = filepath.Join(filepath.Dir(cfg.HomeKit.StorageDir), "timeline")
 	}
-	return timeline.New(dir, time.Duration(hours)*time.Hour, time.Duration(gap)*time.Second, sources)
+	seconds := cfg.Timeline.ShotsSeconds
+	if len(seconds) == 0 {
+		seconds = []float64{0, 3, 7}
+	}
+	shots := make([]time.Duration, len(seconds))
+	for i, sec := range seconds {
+		shots[i] = time.Duration(sec * float64(time.Second))
+	}
+	return timeline.New(dir, time.Duration(hours)*time.Hour, time.Duration(gap)*time.Second, shots, sources)
 }
 
 // minPictureWidth is what a timeline picture should at least have.
@@ -210,7 +221,7 @@ const minPictureWidth = 640
 // protectPicture takes the NVR snapshot; when that is too small (UniFi Access
 // intercoms only deliver 270x360) it grabs a frame from the video stream.
 func protectPicture(b *bridge.Bridge, id string) ([]byte, error) {
-	snapshot, err := b.CameraSnapshot(id, 1280, 0)
+	snapshot, err := b.FreshSnapshot(id, 1280, 0)
 	if err == nil {
 		if cfg, _, decodeErr := image.DecodeConfig(bytes.NewReader(snapshot)); decodeErr == nil && cfg.Width >= minPictureWidth {
 			return snapshot, nil

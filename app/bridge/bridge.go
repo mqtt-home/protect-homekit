@@ -268,6 +268,15 @@ func (b *Bridge) CameraSnapshot(id string, width, height int) ([]byte, error) {
 	return b.snapshot(id, width, height)
 }
 
+// FreshSnapshot is CameraSnapshot without the short cache, for a picture of
+// this very moment.
+func (b *Bridge) FreshSnapshot(id string, width, height int) ([]byte, error) {
+	if _, ok := b.cameras[id]; !ok {
+		return nil, fmt.Errorf("unknown camera %s", id)
+	}
+	return b.fetchSnapshot(id, width, height, true)
+}
+
 // notifyUpdate pushes fresh state for one camera to the web UI.
 func (b *Bridge) notifyUpdate(id string) {
 	if b.onUpdate == nil {
@@ -525,9 +534,17 @@ func (b *Bridge) handleResource(w http.ResponseWriter, r *http.Request) {
 }
 
 func (b *Bridge) snapshot(cameraID string, width, height int) ([]byte, error) {
+	return b.fetchSnapshot(cameraID, width, height, false)
+}
+
+func (b *Bridge) fetchSnapshot(cameraID string, width, height int, fresh bool) ([]byte, error) {
 	b.snapMu.Lock()
 	cached, ok := b.snapshots[cameraID]
 	b.snapMu.Unlock()
+	if fresh {
+		// a stale picture is of no use to the caller
+		ok = false
+	}
 	if ok && time.Since(cached.taken) < snapshotCacheTTL {
 		return cached.data, nil
 	}

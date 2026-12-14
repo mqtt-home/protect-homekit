@@ -74,13 +74,18 @@ ffmpeg:
 pprof:
   enabled: false
 
-# Optional: a picture of some cameras for every message on an MQTT topic
-# (for example motion at an external sensor), kept for 24 hours and shown in
-# the web UI. Needs mqtt.url and web.enabled.
+# Optional: pictures of some cameras for every trigger on an MQTT topic
+# (for example motion at an external sensor, or the door contact), kept for
+# 24 hours and shown in the web UI. Needs mqtt.url and web.enabled.
 # timeline:
 #   title: Entrance
-#   topic: hue/motion/outdoor            # JSON with "presence": true, or "true"/"ON"
+#   triggers:
+#     - topic: hue/motion/outdoor        # JSON with "presence"/"motion": true, or "true"/"ON"
+#       kind: motion
+#     - topic: zigbee2mqtt/front_door    # JSON with "contact": false
+#       kind: door
 #   cameras: ["Front door", "eve:entrance"]   # Protect name, or eve:<name> (web.eve_url)
+#   shots_seconds: [0, 3, 7]             # pictures per trigger, seconds after it
 #   hours: 24
 #   min_gap_seconds: 20
 #   dir: /data/timeline

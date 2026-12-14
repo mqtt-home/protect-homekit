@@ -36,27 +36,62 @@ type MQTTConfig struct {
 	QoS   byte   `json:"qos,omitempty"`
 }
 
-// TimelineConfig keeps a picture of some cameras for every message on an
-// MQTT topic (for example motion at an external sensor) and shows them in
-// the web UI. Needs mqtt.url and web.enabled.
+// TimelineConfig keeps pictures of some cameras for every trigger on an MQTT
+// topic (for example motion at an external sensor, or the door contact) and
+// shows them in the web UI. Needs mqtt.url and web.enabled.
 type TimelineConfig struct {
 	// Title shown in the web UI, e.g. "Entrance".
 	Title string `json:"title,omitempty"`
-	// Topic of the trigger: JSON with "presence": true or "motion": true
-	// (Hue motion sensor), or a plain "true"/"ON".
+	// Topic is the short form of one trigger of the kind "motion".
 	Topic string `json:"topic,omitempty"`
+	// Triggers, each with its topic and kind.
+	Triggers []TimelineTrigger `json:"triggers,omitempty"`
 	// Cameras by name: Protect cameras as shown in Protect, cams of the
 	// eve-cam-to-mqtt bridge (web.eve_url) as "eve:<name>".
 	Cameras []string `json:"cameras,omitempty"`
+	// ShotsSeconds are the delays after a trigger at which a picture is
+	// taken, because a person is often only in the picture a few seconds
+	// later. Defaults to [0, 3, 7].
+	ShotsSeconds []float64 `json:"shots_seconds,omitempty"`
 	// Hours to keep, defaults to 24.
 	Hours int `json:"hours,omitempty"`
-	// MinGapSeconds between two entries, defaults to 20.
+	// MinGapSeconds between two entries, defaults to 20. A trigger of
+	// another kind within the gap joins the entry.
 	MinGapSeconds int `json:"min_gap_seconds,omitempty"`
 	// Dir for the pictures, defaults to "<homekit.storage_dir>/../timeline".
 	Dir string `json:"dir,omitempty"`
 }
 
-func (c TimelineConfig) Enabled() bool { return c.Topic != "" && len(c.Cameras) > 0 }
+// TimelineTrigger is one MQTT topic that starts a series of pictures.
+type TimelineTrigger struct {
+	// Topic with JSON carrying "presence", "motion" or "occupancy": true
+	// (motion sensors), "contact": false or "open": true (door contacts),
+	// or a plain "true"/"ON"/"open".
+	Topic string `json:"topic"`
+	// Kind shown in the web UI: "motion" (default), "door" or "ring".
+	Kind string `json:"kind,omitempty"`
+}
+
+// AllTriggers returns the triggers including the short form, kinds filled in.
+func (c TimelineConfig) AllTriggers() []TimelineTrigger {
+	var out []TimelineTrigger
+	if c.Topic != "" {
+		out = append(out, TimelineTrigger{Topic: c.Topic})
+	}
+	for _, t := range c.Triggers {
+		if t.Topic != "" {
+			out = append(out, t)
+		}
+	}
+	for i := range out {
+		if out[i].Kind == "" {
+			out[i].Kind = "motion"
+		}
+	}
+	return out
+}
+
+func (c TimelineConfig) Enabled() bool { return len(c.AllTriggers()) > 0 && len(c.Cameras) > 0 }
 
 func (c MQTTConfig) Enabled() bool { return c.URL != "" }
 
